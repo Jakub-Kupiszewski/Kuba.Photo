@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuba · Photographer</title>
+<meta name="description" content="Photography by Kuba: Antigua, British Columbia, España, Madeira, München, New Hampshire, New York, Poland, Portugal, San Francisco, Scotland and Utah.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=BBH+Hegarty&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0d0d0d;
+    --paper:#ffffff;
+    --accent:#e8643a;
+    --pad:clamp(14px,1.6vw,22px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--paper);color:var(--ink);font-family:"Inter Tight",Helvetica,Arial,sans-serif;font-weight:600;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .skip{position:absolute;left:-9999px}
+  .skip:focus{left:var(--pad);top:var(--pad);background:var(--ink);color:#fff;padding:8px 12px;z-index:100}
+
+  /* Menu button: black square, top right */
+  .menu-btn{position:fixed;top:var(--pad);right:var(--pad);width:60px;height:60px;background:var(--ink);border:0;cursor:pointer;z-index:60;display:grid;place-items:center}
+  .menu-btn span{position:absolute;width:60px;height:4px;background:var(--paper);transition:transform .35s cubic-bezier(.7,0,.2,1),opacity .2s}
+  .menu-btn span:first-child{transform:translateY(-6px)}
+  .menu-btn span:last-child{transform:translateY(6px)}
+  body.menu-open .menu-btn{background:#4a1a0c}
+  body.menu-open .menu-btn span{width:56px;background:var(--accent)}
+  body.menu-open .menu-btn span:first-child{transform:rotate(45deg)}
+  body.menu-open .menu-btn span:last-child{transform:rotate(-45deg)}
+
+  /* Giant wordmark, bottom left */
+  .wordmark{position:fixed;left:var(--pad);bottom:-.11em;font-family:"BBH Hegarty",sans-serif;font-weight:400;font-size:clamp(101px,17.85vw,263px);line-height:.8;letter-spacing:-.03em;z-index:72;pointer-events:none;color:#ffffff;mix-blend-mode:difference}   /* white + difference = the exact negative of whatever is underneath */
+  .wordmark a{pointer-events:auto}
+
+  /* Menu overlay */
+  .menu{position:fixed;inset:0;background:var(--accent);z-index:50;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:auto 1fr auto;padding:var(--pad);gap:0 var(--pad);clip-path:inset(0 0 100% 0);transition:clip-path .55s cubic-bezier(.7,0,.2,1);visibility:hidden}
+  body.menu-open .menu{clip-path:inset(0 0 0 0);visibility:visible}
+  .menu .meta{font-size:17px;line-height:1.4}
+  .menu nav{grid-column:3 / span 2;grid-row:2;align-self:start;margin-top:clamp(40px,9vh,110px)}
+  .menu nav a{display:block;font-size:clamp(22px,min(3.3vw,3.7vh),42px);font-weight:700;letter-spacing:-.025em;line-height:1.15;transition:opacity .2s}
+  .menu nav a:hover,.menu nav a[aria-current="true"]{opacity:.45}
+  .menu nav a small{font-size:.32em;font-weight:600;vertical-align:super;margin-left:.3em;letter-spacing:0}
+  .menu .copy{grid-column:4;grid-row:3;justify-self:end;align-self:end;font-size:17px}
+
+  /* Gallery */
+  /* Gallery: one endless wall that drifts as a whole and wraps at the edges */
+  body:not(.view-about){overflow:hidden;height:100vh;height:100dvh}
+  .viewport{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;opacity:0;transition:opacity 1s ease}
+  .viewport.ready{opacity:1}
+  .viewport.dragging{cursor:grabbing}
+  body.view-about .viewport{display:none}
+  .wall{position:absolute;left:0;top:0;will-change:transform}
+  /* 3D: the wall lies on a tilted plane seen from an angle. The bottom-left comes toward you,
+     the top-right corner recedes into the distance. */
+  .viewport{perspective:200px;perspective-origin:50% 55%}
+  .plane{position:absolute;transform-style:flat;transform-origin:50% 50%;will-change:transform;
+         transform:translateZ(0px) rotateX(5deg)}
+  /* About 20% of the photos live on a layer above the "Kuba" wordmark */
+  .viewport.fore{z-index:56;pointer-events:none;cursor:auto;transition:opacity .35s ease}
+  .viewport.fore .item{pointer-events:auto}
+  .wall.back .item.front,.wall.fore .item:not(.front){visibility:hidden;pointer-events:none}
+  body.menu-open .viewport.fore,body.lb-open .viewport.fore{opacity:0;pointer-events:none}
+  body.menu-open .viewport.fore .item{pointer-events:none}
+  .colstrip{position:absolute;left:0;top:0;transition:left 1.8s cubic-bezier(.65,0,.35,1)}
+  .grid{display:flex;gap:60px;align-items:flex-start}
+  .col{flex:1;display:flex;flex-direction:column;gap:60px;min-width:0}
+  .item{display:block;cursor:zoom-in;position:absolute;left:0;top:0;will-change:transform;transition:transform 1.8s cubic-bezier(.65,0,.35,1),width 1.8s cubic-bezier(.65,0,.35,1),height 1.8s cubic-bezier(.65,0,.35,1)}
+  .viewport.dragging .item{cursor:grabbing}
+  .item.hidden{display:none}
+  .item img{display:block;width:100%;height:100%;object-fit:cover;background:#f1eee9;-webkit-user-drag:none;user-select:none}
+  .item figcaption{position:absolute;left:0;bottom:0;padding:6px 10px;background:var(--paper);font-size:13px;opacity:0;transition:opacity .25s;white-space:nowrap}
+  .item:hover{z-index:5}
+  .item:hover figcaption,.item:focus-visible figcaption{opacity:1}
+  .item:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+  .view-title{position:fixed;top:20px;left:20px;z-index:45;font-size:17px;background:var(--paper);padding:6px 10px}
+  .view-title:empty{display:none}
+  main{padding:20px}
+
+  /* About */
+  .about{display:none;grid-template-columns:repeat(4,1fr);gap:var(--pad);padding-top:clamp(60px,14vh,160px)}
+  body.view-about .about{display:grid}
+  body.view-about .grid{display:none}
+  .about h2{grid-column:1 / span 2;font-size:17px}
+  .about .bio{grid-column:3 / span 2;font-size:clamp(24px,2.6vw,36px);line-height:1.18;letter-spacing:-.015em;font-weight:600}
+  .about .bio p+p{margin-top:.8em}
+  .about .facts{grid-column:3 / span 2;display:grid;grid-template-columns:1fr 1fr;gap:var(--pad);font-size:17px;line-height:1.45;margin-top:40px}
+  .about .facts h3{font-size:13px;opacity:.5;font-weight:600;margin-bottom:6px}
+
+  /* Lightbox */
+  .lb{position:fixed;inset:0;background:var(--lb-bg,var(--paper));color:var(--lb-fg,var(--ink));transition:background-color .6s ease,color .6s ease;z-index:70;display:none;grid-template-rows:1fr auto;padding:calc(var(--pad) + 70px) var(--pad) var(--pad)}
+  .lb.open{display:grid}
+  .lb .stage{position:relative;display:grid;place-items:center;min-height:0}
+  .lb img{max-width:100%;max-height:calc(100vh - 170px);object-fit:contain;display:block}
+  .lb .bar{display:flex;justify-content:space-between;align-items:end;font-size:17px;padding-top:var(--pad)}
+  .lb .bar .count{opacity:.5}
+  .lb .nav{position:absolute;top:0;bottom:0;width:50%;background:none;border:0;cursor:w-resize}
+  .lb .nav.next{right:0;cursor:e-resize}
+  .lb .nav.prev{left:0}
+  .lb .close{position:fixed;top:var(--pad);right:var(--pad);width:60px;height:60px;background:var(--ink);border:0;cursor:pointer;z-index:71}
+  .lb .close::before,.lb .close::after{content:"";position:absolute;left:2px;right:2px;top:28px;height:4px;background:var(--paper);transform:rotate(45deg)}
+  .lb .close::after{transform:rotate(-45deg)}
+  body.lb-open .menu-btn{display:none}   /* "Kuba" stays visible on top of the full-size view */
+
+  @media (max-width:900px){
+    .menu{grid-template-columns:1fr 1fr}
+    .menu nav{grid-column:1 / span 2}
+    .menu .copy{grid-column:2}
+    .menu .meta.ig{display:none}
+    .about{grid-template-columns:1fr}
+    .about h2,.about .bio,.about .facts{grid-column:1}
+  }
+  @media (max-width:560px){
+    .lb .bar{padding-bottom:30vw}   /* keep the photo counter clear of the big "Kuba" */
+    /* phone menu: email and copyright sit together above the big "Kuba" instead of under the close button / on the word */
+    .menu .meta.email,.menu .copy{position:absolute;bottom:40vw;font-size:13px;grid-column:auto!important}
+    .menu .meta.email{left:14px}
+    .menu .copy{right:14px;left:auto}
+    .menu nav{margin-top:clamp(24px,5vh,60px)}
+    .menu nav a{font-size:min(7vw,3.6vh)}
+    .wordmark{left:3vw}   /* size is set in script so the word spans 94% of the screen */
+    .menu-btn,.lb .close{width:48px;height:48px}
+    .menu-btn span{width:48px}
+    .lb .close::before,.lb .close::after{top:22px}
+    .menu .copy{font-size:14px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .wordmark{transition:none}
+    .menu{transition:none}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main-content">Skip to content</a>
+
+<button class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
+
+<div class="wordmark" aria-hidden="false"><a href="#" data-view="all" aria-label="Kuba, home">Kuba</a></div>
+
+<div class="menu" id="menu" aria-hidden="true">
+  <div class="meta"><a href="#" data-view="all">Kuba</a></div>
+  <div class="meta email" style="grid-column:3">hello@kuba.photo</div>
+  <nav aria-label="Galleries">
+    <a href="#" data-view="all">All work<small>83</small></a>
+    <a href="#antigua" data-view="antigua">Antigua<small>4</small></a>
+    <a href="#bc" data-view="bc">British Columbia<small>11</small></a>
+    <a href="#espana" data-view="espana">España<small>14</small></a>
+    <a href="#madeira" data-view="madeira">Madeira<small>9</small></a>
+    <a href="#munich" data-view="munich">München<small>4</small></a>
+    <a href="#nh" data-view="nh">New Hampshire<small>4</small></a>
+    <a href="#ny" data-view="ny">New York<small>1</small></a>
+    <a href="#poland" data-view="poland">Poland<small>8</small></a>
+    <a href="#portugal" data-view="portugal">Portugal<small>4</small></a>
+    <a href="#sf" data-view="sf">San Francisco<small>1</small></a>
+    <a href="#scotland" data-view="scotland">Scotland<small>14</small></a>
+    <a href="#utah" data-view="utah">Utah<small>9</small></a>
+    <a href="#about" data-view="about">About me</a>
+  </nav>
+  <div class="copy">© 2026 All Rights Reserved</div>
+</div>
+
+<main id="main-content">
+  <div class="view-title" id="viewTitle" aria-live="polite"></div>
+  <div class="viewport" id="viewport"><div class="plane"><div class="wall back" id="wall"></div></div></div>
+  <div class="viewport fore" id="foreport" aria-hidden="true"><div class="plane"><div class="wall fore" id="wallFore"></div></div></div>
+
+  <section class="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">About me</h2>
+    <div class="bio">
+      <p>Home base is NYC, where I capture its rhythm and chaos. When I travel, I chase the flavors of a place, the colors on the plates and the frames that bring a moment back.</p>
+      <p>I'm drawn as much to the quiet beauty of nature as to the brilliance of spaces we design. I shoot for the vibes worth savoring: stillness of a cathedral, restless tempo of downtown, the bend in the trail that makes you keep going. Every photo has a story.</p>
+    </div>
+    <div class="facts">
+      <div><h3>Contact</h3>hello@kuba.photo</div>
+      <div><h3>Available for</h3>Travel, editorial<br>and commissions</div>
+    </div>
+  </section>
+</main>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Image viewer">
+  <button class="close" aria-label="Close"></button>
+  <div class="stage">
+    <img id="lbImg" alt="">
+    <button class="nav prev" aria-label="Previous image"></button>
+    <button class="nav next" aria-label="Next image"></button>
+  </div>
+  <div class="bar"><span id="lbCap"></span><span class="count" id="lbCount"></span></div>
+</div>
+
+<script>
+const PHOTOS = [
+  {f:"espana-1", s:"espana", t:"Madrid, Spain", w:2000, h:1125},
+  {f:"scotland-11", s:"scotland", t:"Scotland", w:2000, h:1125},
+  {f:"bc-4", s:"bc", t:"Vancouver, British Columbia", w:2000, h:1333},
+  {f:"madeira-10", s:"madeira", t:"Funchal, Madeira", w:2000, h:1125},
+  {f:"utah-19", s:"utah", t:"Arches National Park, Utah", w:2000, h:1125},
+  {f:"poland-rz2", s:"poland", t:"Rzeszów, Poland", w:2000, h:2000},
+  {f:"nh-5", s:"nh", t:"White Mountains, New Hampshire", w:2000, h:1125},
+  {f:"antigua-1", s:"antigua", t:"Antigua", w:2000, h:1125},
+  {f:"munich-8", s:"munich", t:"Eisbach, Munich, Germany", w:2000, h:2000},
+  {f:"portugal-67", s:"portugal", t:"Portugal", w:2000, h:1125},
+  {f:"ny-4", s:"ny", t:"Mongaup Pond, New York", w:2000, h:1125},
+  {f:"sf-19", s:"sf", t:"Alcatraz, San Francisco", w:1966, h:1966},
+  {f:"espana-3", s:"espana", t:"Madrid, Spain", w:2000, h:1125},
+  {f:"scotland-21", s:"scotland", t:"Scotland", w:2000, h:1125},
+  {f:"bc-10", s:"bc", t:"Vancouver, British Columbia", w:2000, h:1333},
+  {f:"madeira-19", s:"madeira", t:"Funchal, Madeira", w:2000, h:1125},
+  {f:"utah-27", s:"utah", t:"Utah", w:2000, h:1125},
+  {f:"poland-rz4", s:"poland", t:"Rzeszów, Poland", w:2000, h:1963},
+  {f:"nh-6", s:"nh", t:"White Mountains, New Hampshire", w:2000, h:1125},
+  {f:"antigua-3", s:"antigua", t:"St. John's, Antigua", w:2000, h:1125},
+  {f:"munich-9", s:"munich", t:"Eisbach, Munich, Germany", w:2000, h:2000},
+  {f:"portugal-54", s:"portugal", t:"Portugal", w:2000, h:1125},
+  {f:"espana-5", s:"espana", t:"Madrid, Spain", w:2000, h:1125},
+  {f:"scotland-28", s:"scotland", t:"Scotland", w:1010, h:1414},
+  {f:"bc-35", s:"bc", t:"British Columbia", w:2000, h:1333},
+  {f:"madeira-33", s:"madeira", t:"Funchal, Madeira", w:2000, h:1125},
+  {f:"utah-32", s:"utah", t:"Moab, Utah", w:2000, h:1125},
+  {f:"poland-rz9", s:"poland", t:"Rzeszów, Poland", w:2000, h:2000},
+  {f:"nh-10", s:"nh", t:"Franconia Ridge, New Hampshire", w:2000, h:1125},
+  {f:"antigua-4", s:"antigua", t:"Antigua", w:2000, h:1125},
+  {f:"munich-5", s:"munich", t:"Maximilianeum, Munich, Germany", w:2000, h:2000},
+  {f:"portugal-35", s:"portugal", t:"Portugal", w:2000, h:619},
+  {f:"espana-15", s:"espana", t:"Madrid, Spain", w:2000, h:1132},
+  {f:"scotland-31", s:"scotland", t:"Scotland", w:2000, h:1125},
+  {f:"bc-51", s:"bc", t:"British Columbia", w:2000, h:1333},
+  {f:"madeira-34", s:"madeira", t:"Funchal, Madeira", w:2000, h:1125},
+  {f:"utah-33", s:"utah", t:"Utah", w:2000, h:1125},
+  {f:"poland-ko6", s:"poland", t:"Kobiernice, Poland", w:2000, h:2000},
+  {f:"antigua-13", s:"antigua", t:"Antigua", w:2000, h:1125},
+  {f:"munich-1", s:"munich", t:"Munich, Germany", w:2000, h:2000},
+  {f:"portugal-5", s:"portugal", t:"Portugal", w:2000, h:1125},
+  {f:"espana-39", s:"espana", t:"Madrid, Spain", w:2000, h:1125},
+  {f:"scotland-48", s:"scotland", t:"Scotland", w:2000, h:1125},
+  {f:"bc-63", s:"bc", t:"Vancouver, British Columbia", w:2000, h:1333},
+  {f:"madeira-73", s:"madeira", t:"Pico do Arieiro, Madeira", w:2000, h:1125},
+  {f:"utah-34", s:"utah", t:"Utah", w:2000, h:1125},
+  {f:"poland-ko2", s:"poland", t:"Kobiernice, Poland", w:1963, h:1963},
+  {f:"nh-23", s:"nh", t:"Crawford Notch, New Hampshire", w:2000, h:1125},
+  {f:"espana-41", s:"espana", t:"Madrid, Spain", w:2000, h:1125},
+  {f:"scotland-70", s:"scotland", t:"Falkirk, Scotland", w:2000, h:1125},
+  {f:"bc-97", s:"bc", t:"Squamish, British Columbia", w:2000, h:1333},
+  {f:"madeira-79", s:"madeira", t:"Madeira", w:2000, h:1125},
+  {f:"utah-41", s:"utah", t:"Utah", w:2000, h:1125},
+  {f:"poland-46", s:"poland", t:"Poland", w:2000, h:1125},
+  {f:"espana-130", s:"espana", t:"Spain", w:2000, h:1125},
+  {f:"scotland-111", s:"scotland", t:"Scotland", w:2000, h:1125},
+  {f:"bc-101", s:"bc", t:"British Columbia", w:2000, h:1333},
+  {f:"madeira-110", s:"madeira", t:"Ponta de São Lourenço, Madeira", w:2000, h:1125},
+  {f:"utah-48", s:"utah", t:"Dead Horse Point, Utah", w:2000, h:1125},
+  {f:"poland-158", s:"poland", t:"Poland", w:2000, h:1125},
+  {f:"espana-150", s:"espana", t:"Spain", w:2000, h:1125},
+  {f:"scotland-120", s:"scotland", t:"Scotland", w:2000, h:1125},
+  {f:"bc-110", s:"bc", t:"Garibaldi Lake, British Columbia", w:2000, h:1333},
+  {f:"madeira-156", s:"madeira", t:"Madeira", w:2000, h:1125},
+  {f:"utah-49", s:"utah", t:"Dead Horse Point, Utah", w:2000, h:1125},
+  {f:"poland-62", s:"poland", t:"Poland", w:2000, h:1125},
+  {f:"espana-161", s:"espana", t:"Pamplona, Spain", w:2000, h:1125},
+  {f:"scotland-216", s:"scotland", t:"Scotland", w:2000, h:1125},
+  {f:"bc-130", s:"bc", t:"Whistler, British Columbia", w:2000, h:1333},
+  {f:"madeira-184", s:"madeira", t:"Madeira", w:2000, h:1125},
+  {f:"utah-v27", s:"utah", t:"Utah", w:1125, h:2000},
+  {f:"espana-172", s:"espana", t:"La Rioja, Spain", w:2000, h:1125},
+  {f:"scotland-235", s:"scotland", t:"Scotland", w:2000, h:1125},
+  {f:"bc-161", s:"bc", t:"Stanley Park, Vancouver", w:2000, h:1333},
+  {f:"espana-bcn111", s:"espana", t:"Arc de Triomf, Barcelona, Spain", w:2000, h:1125},
+  {f:"scotland-250", s:"scotland", t:"Edinburgh, Scotland", w:2000, h:1125},
+  {f:"bc-v23", s:"bc", t:"British Columbia", w:1225, h:2000},
+  {f:"espana-bcn93", s:"espana", t:"Barcelona Cathedral, Barcelona, Spain", w:2000, h:1125},
+  {f:"scotland-251", s:"scotland", t:"Edinburgh, Scotland", w:2000, h:1125},
+  {f:"espana-bcn5", s:"espana", t:"Barcelona Cathedral, Barcelona, Spain", w:2000, h:1125},
+  {f:"scotland-257", s:"scotland", t:"Edinburgh, Scotland", w:2000, h:1125},
+  {f:"espana-bcn3", s:"espana", t:"Barcelona, Spain", w:2000, h:1125},
+  {f:"scotland-271", s:"scotland", t:"Edinburgh, Scotland", w:2000, h:1125},
+];
+const TITLES = {all:"", antigua:"Antigua, 2022", bc:"British Columbia, 2025", espana:"España, 2020–2021", madeira:"Madeira, 2025", munich:"München, 2008", nh:"New Hampshire", ny:"New York, 2020", poland:"Poland, 2008–2022", portugal:"Portugal, 2019", sf:"San Francisco, 2010", scotland:"Scotland, 2026", utah:"Utah, 2026", about:""};
+const viewport = document.getElementById("viewport"), wall = document.getElementById("wall");
+const foreport = document.getElementById("foreport"), wallFore = document.getElementById("wallFore");
+const ports = [viewport, foreport], walls = [wall, wallFore];
+let current = "all";
+
+/* ---------- Build one masonry tile, then repeat it in every direction ---------- */
+function colCount(){ const w = window.innerWidth; return w <= 560 ? 1 : w <= 900 ? 2 : 3; }
+function inView(p){ return current === "all" || current === "about" || p.s === current; }
+
+/* Grid: equal-width columns with exactly 20px between photos, both ways.
+   Each column loops vertically on its own, so no gap ever has to stretch. */
+let GAP = 20;   // 8px on phones, set in gridSpec()
+let TW = 1, COLW = 1, NCOLS = 1, W = 1;
+let COLS = [];     // [{items:[{i,w,h,y,front}], H, slot, phase}]
+let COLEL = [];    // every drawn column strip: {el, k, ti}
+function gridSpec(){
+  const vw = window.innerWidth;
+  const mob = vw <= 560, tab = vw <= 900;
+  GAP = mob ? 8 : 20;
+  NCOLS = mob ? 4 : tab ? 4 : 6;
+  COLW = mob ? 228 : vw * (tab ? .45 : .3);
+  TW = NCOLS * (COLW + GAP);
+}
+function stackColumn(c, order){
+  let y = 0;
+  (order || c.items).forEach(r=>{ r.y = y; y += r.h + GAP; });
+  c.H = y;
+}
+function scatter(){
+  gridSpec();
+  const list = PHOTOS.map((p,i)=>i).filter(i=>inView(PHOTOS[i]));
+  let pool = [...list]; while(pool.length < NCOLS*3) pool = pool.concat(list);   // small galleries repeat to fill the grid
+  pool.sort(()=>Math.random()-.5);
+  COLS = Array.from({length:NCOLS},(_,k)=>({items:[], H:0, slot:k, phase:0}));
+  const heights = new Array(NCOLS).fill(0);
+  pool.forEach(i=>{
+    const p = PHOTOS[i], h = COLW * p.h / p.w;
+    let k = 0; for(let j=1;j<NCOLS;j++) if(heights[j] < heights[k]) k = j;
+    COLS[k].items.push({i, w:COLW, h, y:0, front:false});
+    heights[k] += h + GAP;
+  });
+  const all = COLS.flatMap(c=>c.items).sort(()=>Math.random()-.5);
+  /* no photos pass in front of "Kuba" any more */
+  /* every column gets its own speed: evenly spread between 12 and 48 px/s, in random order */
+  const speeds = COLS.map((c,k)=> 12 + 36 * (NCOLS > 1 ? k/(NCOLS-1) : .5)).sort(()=>Math.random()-.5);
+  COLS.forEach((c,k)=>{ stackColumn(c); c.phase = rand(0, c.H); c.speed = speeds[k]; });
+}
+function makeItem(r, n, j, c){
+  const p = PHOTOS[r.i];
+  const a = document.createElement("a");
+  a.className = "item" + (r.front ? " front" : "");
+  a.href = "img/"+p.f+".jpg";
+  a.dataset.index = r.i; a.dataset.n = n; a.dataset.j = j;
+  a.draggable = false;
+  a.style.cssText = `width:${r.w.toFixed(1)}px;height:${r.h.toFixed(1)}px;transform:translate3d(0,${(j*c.H + r.y).toFixed(1)}px,0)`;
+  a.innerHTML = `<img src="img/${p.f}.jpg" alt="${p.t}" width="${p.w}" height="${p.h}" decoding="async" draggable="false">`;
+  return a;
+}
+function positionCols(){
+  COLEL.forEach(o=>{ o.el.style.left = (o.ti*TW + COLS[o.k].slot*(COLW+GAP) + GAP/2).toFixed(1) + "px"; });
+}
+/* the plane is much bigger than the screen so it still fills it once tilted */
+let SPAN = 2.2;   // with a gentle 5° tilt the plane only needs a modest margin
+let VW = 1, VH = 1;
+function build(){
+  SPAN = window.innerWidth <= 560 ? 2.4 : 2.2;
+  VW = window.innerWidth * SPAN; VH = window.innerHeight * SPAN;
+  document.querySelectorAll('.plane').forEach(p=>{ p.style.width = VW+'px'; p.style.height = VH+'px'; p.style.left = (window.innerWidth-VW)/2+'px'; p.style.top = (window.innerHeight-VH)/2+'px'; });
+  wall.innerHTML = ""; wallFore.innerHTML = "";
+  scatter(); W = TW; COLEL = [];
+  const nx = Math.ceil(VW / W) + 1;
+  [wall, wallFore].forEach((w, f)=>{
+    for(let ti=0; ti<=nx; ti++) COLS.forEach((c,k)=>{
+      const ce = document.createElement("div");
+      ce.className = "colstrip"; ce.style.width = COLW + "px";
+      const ny = Math.ceil(VH / c.H) + 1;
+      for(let j=0; j<=ny; j++) c.items.forEach((r,n)=>{
+        const el = makeItem(r, n, j, c);
+        if(f || ti || j){ el.tabIndex = -1; el.setAttribute("aria-hidden","true"); }
+        ce.appendChild(el);
+      });
+      w.appendChild(ce); COLEL.push({el:ce, k, ti});
+    });
+  });
+  positionCols(); render();
+  requestAnimationFrame(()=>ports.forEach(p=>p.classList.add("ready")));
+  setTimeout(pickColor, 400);
+}
+
+/* ---------- Drift: the whole wall moves, direction changes at random ---------- */
+const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rand = (a,b)=>a + Math.random()*(b-a);
+let ox = 0, oy = 0;
+let angle = rand(0, Math.PI*2), targetAngle = angle;
+let speed = 0, targetSpeed = 38, nextTurn = 0;
+let hoverFactor = 1, hovering = false, dragging = false;
+
+/* the whole set drifts slowly right, with the odd brief slip to the left */
+const sway = {x:0, v:0, target:0, next:0, y:0, vy:0};
+const mouse = {x:0, y:0, active:false};
+/* Any real mouse movement switches to mouse-follow (no device check, so trackpads and
+   touch laptops work too). It only switches back when the pointer actually leaves the page. */
+const onMouse = e=>{ if(e.pointerType && e.pointerType !== "mouse") return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; };
+window.addEventListener("mousemove", onMouse, {passive:true});
+window.addEventListener("pointermove", onMouse, {passive:true});
+document.addEventListener("mouseout", e=>{ if(!e.relatedTarget && !e.toElement){ mouse.active = false; sway.next = 0; } });
+window.addEventListener("touchstart", ()=>{ mouse.active = false; }, {passive:true});
+const mod = (v,m)=>((v % m) + m) % m;
+function render(){
+  const t = `translate3d(${(mod(ox+sway.x,W)-W).toFixed(2)}px,0,0)`;
+  wall.style.transform = t; wallFore.style.transform = t;
+  for(const o of COLEL){ const c = COLS[o.k]; o.el.style.transform = `translate3d(0,${(mod(oy + sway.y + c.phase + (c.pos||0), c.H) - c.H).toFixed(2)}px,0)`; }
+}
+function turn(now){
+  targetAngle = rand(0, Math.PI*2);           // brand new random heading
+  targetSpeed = rand(26, 58);                  // px per second
+  nextTurn = now + rand(3500, 8000);
+}
+let prev = performance.now();
+/* 3D view: fixed 20° tilt; the turn (left/right) and rotation (up/down) gently follow the mouse */
+const view = {ry:0, rz:0, ryBase:0, rzBase:0};
+const tilt = ()=> window.innerWidth <= 560 ? 5 : 4;   // fixed tilt: 5° on phones, 4° on larger screens
+const TURN_MAX = 4, ROT_MAX = 4;   // reshuffle angles stay within ±4°   // range for the random turn / rotation picked at each reshuffle
+const planes = document.querySelectorAll(".plane");
+function updateView(dt){
+  let tx = 0, tz = 0;
+  if(mouse.active && !reduce){
+    const dx = Math.max(-1, Math.min(1, (mouse.x / window.innerWidth - 0.5) * 2));
+    const dy = Math.max(-1, Math.min(1, (mouse.y / window.innerHeight - 0.5) * 2));
+    tx = -dx * 6;      // turn: up to 6° toward the side the mouse is on
+    tz = dy * 3;       // rotation: up to 3° as the mouse moves up or down
+  }
+  const k = Math.min(1, dt * 1.2);   // slow easing: new angles glide in over ~2s
+  /* turn and rotation = a random angle picked at each reshuffle, plus the small mouse lean */
+  view.ry += (view.ryBase + tx - view.ry) * k;
+  view.rz += (view.rzBase + tz - view.rz) * k;
+  const t = `translateZ(0px) rotateX(${tilt()}deg) rotateY(${view.ry.toFixed(3)}deg) rotateZ(${view.rz.toFixed(3)}deg)`;
+  planes.forEach(p=>p.style.transform = t);
+}
+function tick(now){
+  const dt = Math.min(0.05, (now - prev)/1000); prev = now;
+  updateView(dt);
+  const paused = dragging || document.body.classList.contains("menu-open") || document.body.classList.contains("lb-open") || current === "about";
+  if(!reduce && !paused){
+    hoverFactor += ((hovering ? 0.3 : 1) - hoverFactor) * Math.min(1, dt * 3);
+    if(mouse.active){
+      /* with a mouse: the wall drifts toward the pointer. The further from the centre, the faster;
+         a small zone in the middle holds it almost still so photos are easy to click. */
+      let d = (mouse.x / window.innerWidth - 0.5) * 2;            // -1 (left edge) .. 1 (right edge)
+      d = Math.sign(d) * Math.max(0, Math.abs(d) - 0.06) / 0.94;
+      sway.target = Math.sign(d) * Math.pow(Math.abs(d), 1.2) * 320;   // up to 320px/s at the edges
+      sway.v += (sway.target - sway.v) * Math.min(1, dt * 3);
+      sway.x += sway.v * dt;
+      /* same idea vertically: pointer above the middle moves the wall up, below moves it down */
+      let dy = (mouse.y / window.innerHeight - 0.5) * 2;
+      dy = Math.sign(dy) * Math.max(0, Math.abs(dy) - 0.06) / 0.94;
+      const ty = Math.sign(dy) * Math.pow(Math.abs(dy), 1.2) * 320;
+      sway.vy += (ty - sway.vy) * Math.min(1, dt * 3);
+      sway.y += sway.vy * dt;
+    } else {
+      sway.vy += (0 - sway.vy) * Math.min(1, dt * 3);       // vertical push eases out when the mouse leaves
+      sway.y += sway.vy * dt;
+      /* no mouse (phones, or pointer off the page): mostly a steady drift to the right,
+         now and then a short, gentle slip to the left. Larger screens move a little faster. */
+      const k = window.innerWidth <= 560 ? 1 : 2;
+      if(now > sway.next){
+        const left = sway.target > 0 && Math.random() < 0.25;
+        sway.target = (left ? rand(-8, -4) : rand(10, 18)) * k;    // px per second
+        sway.next = now + (left ? rand(1000, 2200) : rand(5000, 11000));
+      }
+      sway.v += (sway.target - sway.v) * Math.min(1, dt * 0.8);
+      sway.x += sway.v * dt * hoverFactor;
+    }
+    /* alternate columns: one drifts up, the next drifts down, and so on across the screen */
+    for(const c of COLS){
+      const target = (c.slot % 2 ? 1 : -1) * c.speed * hoverFactor * (window.innerWidth <= 560 ? .5 : 1);   // half speed on phones
+      c.v = (c.v || 0) + (target - (c.v || 0)) * Math.min(1, dt * 1.2);   // eases into a new direction after a reshuffle
+      c.pos = (c.pos || 0) + c.v * dt;
+    }
+    render();
+  }
+  requestAnimationFrame(tick);
+}
+turn(performance.now());
+requestAnimationFrame(tick);
+
+/* Slow down while the pointer is over a photo so it is easy to click */
+ports.forEach(p=>p.addEventListener("pointerover",e=>{ hovering = !!e.target.closest(".item"); }));
+viewport.addEventListener("pointerleave",()=>{ hovering = false; });
+foreport.addEventListener("pointerout",e=>{ if(!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest(".item")) hovering = false; });
+
+/* Scroll wheel and drag also move the wall */
+ports.forEach(p=>p.addEventListener("wheel",e=>{ e.preventDefault(); ox -= e.deltaX; oy -= e.deltaY; render(); },{passive:false}));
+let sx=0, sy=0, lx=0, ly=0, moved=false;
+ports.forEach(p=>p.addEventListener("pointerdown",e=>{
+  if(e.button !== 0) return;
+  dragging = true; moved = false; sx = lx = e.clientX; sy = ly = e.clientY;
+}));
+window.addEventListener("pointermove",e=>{
+  if(!dragging) return;
+  ox += e.clientX - lx; oy += e.clientY - ly; lx = e.clientX; ly = e.clientY;
+  if(Math.abs(e.clientX-sx) + Math.abs(e.clientY-sy) > 6){ moved = true; viewport.classList.add("dragging"); }
+  render();
+});
+window.addEventListener("pointerup",()=>{ dragging = false; viewport.classList.remove("dragging"); });
+window.addEventListener("pointercancel",()=>{ dragging = false; viewport.classList.remove("dragging"); });
+
+ports.forEach(p=>p.addEventListener("click",e=>{
+  const a = e.target.closest(".item");
+  if(!a) return;
+  e.preventDefault();
+  if(moved){ moved = false; return; }
+  openLB(+a.dataset.index);
+}));
+
+let rt; let lastW = window.innerWidth;
+window.addEventListener("resize",()=>{ clearTimeout(rt); rt = setTimeout(()=>{ if(window.innerWidth !== lastW || window.innerHeight > H){ lastW = window.innerWidth; build(); } },150); });
+
+/* ---------- Reshuffle: every 8 seconds the photos glide to new random spots ---------- */
+function reshuffle(){
+  /* each reshuffle also picks a new turn and rotation (the tilt stays fixed) */
+  /* each new angle is at most 4° away from the last (and at least 1.5°, so the change is visible) */
+  const nextAngle = (prev, max)=>{ let a; do { a = rand(Math.max(-max, prev-4), Math.min(max, prev+4)); } while(Math.abs(a - prev) < 1.5); return a; };
+  view.ryBase = nextAngle(view.ryBase, TURN_MAX);
+  view.rzBase = nextAngle(view.rzBase, ROT_MAX);
+  if(!COLS.length) return;
+  /* columns trade places and photos reorder within their column; every gap stays 20px */
+  const apply = ()=>{
+    const slots = COLS.map(c=>c.slot).sort(()=>Math.random()-.5);
+    COLS.forEach((c,k)=>{ c.slot = slots[k]; stackColumn(c, [...c.items].sort(()=>Math.random()-.5)); });
+    positionCols();
+    for(const o of COLEL){
+      const c = COLS[o.k];
+      for(const el of o.el.children) el.style.transform = `translate3d(0,${(+el.dataset.j*c.H + c.items[+el.dataset.n].y).toFixed(1)}px,0)`;
+    }
+  };
+  apply();
+  setTimeout(pickColor, 1900);   // once the photos have settled, recolour "Kuba"
+}
+setInterval(()=>{
+  const busy = reduce || hovering || dragging || document.hidden || current === "about" ||
+    document.body.classList.contains("menu-open") || document.body.classList.contains("lb-open");
+  if(!busy) reshuffle();
+}, 8000);
+
+/* ---------- "Kuba" takes its colour from the photos on screen ----------
+   Each photo is shrunk to 32x32 once and its main colours are noted. After every layout
+   change, the colours of the photos in view are pooled (bigger on screen counts more),
+   and the strongest one that differs from the current colour is used. */
+const PAL = {};
+const wordmarkEl = document.querySelector(".wordmark");
+let kubaRGB = [30,85,92];
+function analyze(i){
+  return new Promise(res=>{
+    if(PAL[i]) return res(PAL[i]);
+    const im = new Image();
+    im.onload = ()=>{
+      try{
+        const N = 32, c = document.createElement("canvas"); c.width = c.height = N;
+        const x = c.getContext("2d", {willReadFrequently:true});
+        x.drawImage(im, 0, 0, N, N);
+        const d = x.getImageData(0, 0, N, N).data, buckets = {};
+        for(let k=0;k<d.length;k+=4){
+          const r=d[k], g=d[k+1], b=d[k+2], mx=Math.max(r,g,b), mn=Math.min(r,g,b), l=(mx+mn)/510;
+          if(l < .1 || l > .92) continue;                   // skip near-black and near-white
+          const sat = mx ? (mx-mn)/mx : 0, w = 1 + 2*sat;     // favour real colour over grey
+          const key = (r>>5)<<6 | (g>>5)<<3 | (b>>5);
+          const o = buckets[key] || (buckets[key] = {key, r:0, g:0, b:0, n:0, w:0});
+          o.r+=r; o.g+=g; o.b+=b; o.n++; o.w+=w;
+        }
+        const list = Object.values(buckets), tot = list.reduce((s,o)=>s+o.w, 0) || 1;
+        PAL[i] = list.sort((a,b)=>b.w-a.w).slice(0,5).map(o=>({key:o.key, r:o.r/o.n, g:o.g/o.n, b:o.b/o.n, w:o.w/tot}));
+      }catch(e){ PAL[i] = []; }
+      res(PAL[i]);
+    };
+    im.onerror = ()=>{ PAL[i] = []; res([]); };
+    im.src = "img/" + PHOTOS[i].f + ".jpg";
+  });
+}
+let picking = false;
+async function pickColor(){
+  return;   // colour now comes from the negative blend, not from picking
+  if(picking || current === "about") return;
+  picking = true;
+  try{
+    const vw = window.innerWidth, vh = window.innerHeight, seen = [];
+    for(const el of wall.querySelectorAll(".item")){
+      const r = el.getBoundingClientRect();
+      const a = Math.max(0, Math.min(r.right,vw) - Math.max(r.left,0)) * Math.max(0, Math.min(r.bottom,vh) - Math.max(r.top,0));
+      if(a > 0) seen.push([+el.dataset.index, a]);
+    }
+    const pool = {};
+    for(const [i,a] of seen){
+      for(const o of await analyze(i)){
+        const p = pool[o.key] || (pool[o.key] = {r:0, g:0, b:0, w:0});
+        p.r += o.r*o.w*a; p.g += o.g*o.w*a; p.b += o.b*o.w*a; p.w += o.w*a;
+      }
+    }
+    const ranked = Object.values(pool).sort((a,b)=>b.w-a.w).map(p=>[p.r/p.w, p.g/p.w, p.b/p.w]);
+    const dist = c=>Math.hypot(c[0]-kubaRGB[0], c[1]-kubaRGB[1], c[2]-kubaRGB[2]);
+    const pick = ranked.find(c=>dist(c) > 70) || ranked[0];
+    if(pick){
+      kubaRGB = pick;
+      wordmarkEl.style.color = `rgb(${pick.map(v=>Math.round(v)).join(",")})`;
+    }
+  } finally { picking = false; }
+}
+
+/* ---------- Phones: "Kuba" sized to span 94% of the screen width ---------- */
+function fitWordmark(){
+  const a = wordmarkEl.querySelector("a");
+  if(window.innerWidth > 560){ wordmarkEl.style.fontSize = ""; return; }
+  wordmarkEl.style.fontSize = "100px";
+  const w = a.getBoundingClientRect().width;
+  if(w) wordmarkEl.style.fontSize = (100 * window.innerWidth * 0.94 / w).toFixed(2) + "px";
+}
+fitWordmark();
+window.addEventListener("resize", fitWordmark);
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitWordmark);
+
+/* ---------- Menu ---------- */
+const btn = document.querySelector(".menu-btn"), menu = document.getElementById("menu");
+function setMenu(open){
+  document.body.classList.toggle("menu-open",open);
+  btn.setAttribute("aria-expanded",open);
+  menu.setAttribute("aria-hidden",!open);
+}
+btn.addEventListener("click",()=>setMenu(!document.body.classList.contains("menu-open")));
+
+/* ---------- Views ---------- */
+function show(view){
+  if(!(view in TITLES)) view = "all";
+  current = view;
+  document.body.classList.toggle("view-about", view==="about");
+  document.getElementById("viewTitle").textContent = TITLES[view];
+  document.querySelectorAll(".menu nav a").forEach(a=>a.setAttribute("aria-current", a.dataset.view===view));
+  if(view !== "about"){ ports.forEach(p=>p.classList.remove("ready")); ox = 0; oy = 0; build();
+    /* phones: start with a column centred on the screen */
+    if(window.innerWidth <= 560){ ox = window.innerWidth*.15 - GAP/2; render(); }   /* a column starts ~15% from the left */ }
+}
+document.querySelectorAll("[data-view]").forEach(a=>a.addEventListener("click",e=>{
+  e.preventDefault();
+  const v = a.dataset.view;
+  try{ history.replaceState(null,"", v==="all" ? location.pathname : "#"+v); }catch(_){ location.hash = v==="all"?"":v; }
+  show(v); setMenu(false); window.scrollTo({top:0});
+}));
+window.addEventListener("hashchange",()=>show(location.hash.slice(1)||"all"));
+show(location.hash.slice(1)||"all");
+
+/* ---------- Lightbox ---------- */
+const lb = document.getElementById("lb"), lbImg = document.getElementById("lbImg");
+let visible = [], pos = 0;
+function openLB(i){
+  visible = PHOTOS.map((p,k)=>k).filter(k=>inView(PHOTOS[k]));
+  pos = Math.max(0, visible.indexOf(i));
+  renderLB(); lb.classList.add("open"); document.body.classList.add("lb-open");
+  lb.querySelector(".close").focus();
+}
+function renderLB(){
+  const p = PHOTOS[visible[pos]];
+  lbImg.src = "img/"+p.f+".jpg"; lbImg.alt = p.t;
+  document.getElementById("lbCount").textContent = (pos+1)+" / "+visible.length;
+  /* background takes the photo's single main colour; text flips to black or white to stay readable */
+  const i = visible[pos];
+  analyze(i).then(pal=>{
+    if(visible[pos] !== i) return;              // user already moved on
+    const c = pal && pal[0] ? [pal[0].r, pal[0].g, pal[0].b] : [128,128,128];
+    const lum = (0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]) / 255;
+    lb.style.setProperty("--lb-bg", `rgb(${c.map(Math.round).join(",")})`);
+    lb.style.setProperty("--lb-fg", lum > 0.55 ? "#0d0d0d" : "#ffffff");
+  });
+}
+function step(d){ pos = (pos + d + visible.length) % visible.length; renderLB(); }
+function closeLB(){ lb.classList.remove("open"); document.body.classList.remove("lb-open"); }
+lb.querySelector(".close").addEventListener("click",closeLB);
+lb.querySelector(".prev").addEventListener("click",()=>step(-1));
+lb.querySelector(".next").addEventListener("click",()=>step(1));
+let tx=null;
+lb.addEventListener("touchstart",e=>tx=e.touches[0].clientX,{passive:true});
+lb.addEventListener("touchend",e=>{ if(tx===null)return; const dx=e.changedTouches[0].clientX-tx; if(Math.abs(dx)>40) step(dx<0?1:-1); tx=null; });
+document.addEventListener("keydown",e=>{
+  if(lb.classList.contains("open")){
+    if(e.key==="Escape") closeLB();
+    if(e.key==="ArrowRight") step(1);
+    if(e.key==="ArrowLeft") step(-1);
+  } else if(e.key==="Escape") setMenu(false);
+});
+</script>
+</body>
+</html>
