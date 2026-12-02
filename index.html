@@ -73,14 +73,8 @@
   .item.hidden{display:none}
   .item img{display:block;width:100%;height:100%;object-fit:cover;background:#f1eee9;-webkit-user-drag:none;user-select:none;transition:transform .7s cubic-bezier(.22,.61,.36,1)}
   /* hover: photo grows slightly, then eases back when the pointer leaves */
-  /* sheen: a soft white ring that starts at the centre of the photo and spreads outward once on hover */
-  .item::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
-    background:radial-gradient(circle closest-side,transparent 0,transparent 36%,rgba(255,255,255,.06) 70%,transparent 100%) center/0% 0% no-repeat;
-    transition:transform .7s cubic-bezier(.22,.61,.36,1)}
-  @keyframes sheen{0%{background-size:8% 8%;opacity:1}80%{opacity:1}100%{background-size:300% 300%;opacity:0}}
   @media (hover:hover){
     .item:hover img{transform:scale(1.025)}
-    .item:hover::after{transform:scale(1.025);animation:sheen 4s cubic-bezier(.25,.6,.45,1) forwards}
   }
   .colstrip:has(.item:hover){z-index:5}
   .item figcaption{position:absolute;left:0;bottom:0;padding:6px 10px;background:var(--paper);font-size:13px;opacity:0;transition:opacity .25s;white-space:nowrap}
