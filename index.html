@@ -494,7 +494,7 @@ ports.forEach(p=>p.addEventListener("click",e=>{
   if(!a) return;
   e.preventDefault();
   if(moved){ moved = false; return; }
-  openLB(+a.dataset.index);
+  openLB(+a.dataset.index, a.querySelector("img"));
 }));
 
 let rt; let lastW = window.innerWidth;
@@ -634,11 +634,32 @@ show(location.hash.slice(1)||"all");
 /* ---------- Lightbox ---------- */
 const lb = document.getElementById("lb"), lbImg = document.getElementById("lbImg");
 let visible = [], pos = 0;
-function openLB(i){
+/* Thumbnail -> lightbox: the clicked photo grows from its spot on the wall into the big view,
+   and shrinks back into place on close (if you're still on the same photo). */
+let srcThumb = null, srcIndex = -1, lbAnimating = false;
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+function rectDelta(from, to){
+  return `translate(${(from.left + from.width/2) - (to.left + to.width/2)}px, ${(from.top + from.height/2) - (to.top + to.height/2)}px) scale(${from.width/to.width}, ${from.height/to.height})`;
+}
+async function openLB(i, thumb){
   visible = PHOTOS.map((p,k)=>k).filter(k=>inView(PHOTOS[k]));
   pos = Math.max(0, visible.indexOf(i));
-  renderLB(); lb.classList.add("open"); document.body.classList.add("lb-open");
+  srcThumb = thumb || null; srcIndex = i;
+  const from = thumb && !reduce ? thumb.getBoundingClientRect() : null;
+  renderLB();
+  if(from){ lbImg.style.opacity = "0"; try{ await lbImg.decode(); }catch(e){} }
+  lb.classList.add("open"); document.body.classList.add("lb-open");
   lb.querySelector(".close").focus();
+  if(!from) return;
+  const to = lbImg.getBoundingClientRect();
+  lbImg.style.opacity = "";
+  if(thumb) thumb.style.visibility = "hidden";
+  lbAnimating = true;
+  const fade = {opacity:[0,1]}, dur = 650;
+  lb.animate({backgroundColor:["rgba(255,255,255,0)", getComputedStyle(lb).backgroundColor]}, {duration:dur, easing:"ease"});
+  lb.querySelectorAll(".bar,.close").forEach(el=>el.animate(fade, {duration:dur, easing:"ease"}));
+  const an = lbImg.animate([{transform:rectDelta(from, to)}, {transform:"none"}], {duration:dur, easing:EASE});
+  an.onfinish = an.oncancel = ()=>{ lbAnimating = false; if(thumb) thumb.style.visibility = ""; };
 }
 function renderLB(){
   const p = PHOTOS[visible[pos]];
@@ -655,7 +676,22 @@ function renderLB(){
   });
 }
 function step(d){ pos = (pos + d + visible.length) % visible.length; renderLB(); }
-function closeLB(){ lb.classList.remove("open"); document.body.classList.remove("lb-open"); }
+function closeLB(){
+  const thumb = srcThumb;
+  const done = ()=>{ lb.classList.remove("open"); document.body.classList.remove("lb-open"); lbImg.style.transform = ""; if(thumb) thumb.style.visibility = ""; };
+  // shrink back only if we're still on the photo that was clicked and it is still on screen
+  const r = thumb && visible[pos] === srcIndex && !reduce ? thumb.getBoundingClientRect() : null;
+  if(!r || r.width === 0 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth){
+    lb.animate({opacity:[1,0]}, {duration:250, easing:"ease"}).onfinish = done;
+    return;
+  }
+  const to = lbImg.getBoundingClientRect(), dur = 500;
+  thumb.style.visibility = "hidden";
+  lb.animate({backgroundColor:[getComputedStyle(lb).backgroundColor, "rgba(255,255,255,0)"]}, {duration:dur, easing:"ease", fill:"forwards"});
+  lb.querySelectorAll(".bar,.close").forEach(el=>el.animate({opacity:[1,0]}, {duration:dur*.6, easing:"ease", fill:"forwards"}));
+  const an = lbImg.animate([{transform:"none"}, {transform:rectDelta(r, to)}], {duration:dur, easing:EASE, fill:"forwards"});
+  an.onfinish = ()=>{ done(); lb.getAnimations({subtree:true}).forEach(a=>a.cancel()); };
+}
 lb.querySelector(".close").addEventListener("click",closeLB);
 lb.querySelector(".prev").addEventListener("click",()=>step(-1));
 lb.querySelector(".next").addEventListener("click",()=>step(1));
